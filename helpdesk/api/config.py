@@ -1,5 +1,7 @@
 import frappe
 
+from helpdesk.helpdesk.doctype.hd_service_level_agreement.utils import ticket_sla_disabled
+
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep
 def get_config():
@@ -23,4 +25,5 @@ def get_config():
         or frappe.db.get_single_value("Website Settings", "favicon")
         or "/assets/helpdesk/desk/favicon.svg"
     )
+    res.disable_ticket_sla = ticket_sla_disabled()
     return res

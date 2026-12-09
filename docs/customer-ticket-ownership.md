@@ -9,7 +9,7 @@ Every new ticket has separate customer and support owners.
 
 If an email sender has no enabled website user in the company team, the customer assignee remains empty until a team member or manager selects one.
 
-The customer board, ticket detail views, list columns, and portal API payloads omit internal SLA targets and performance metrics. Agents still see SLA information in their own workspace.
+The customer board, ticket detail views, list columns, and portal API payloads omit internal SLA targets and performance metrics. The agent workspace shows status durations when ticket SLAs are disabled.
 
 On the customer portal's new-ticket page, the company is shown separately from its projects. The project picker draws from the signed-in user's company-team accounts, displaying `project_label` instead of the underlying `HD Customer` record name. An account without a project label is treated as the company's single default project. A contact linked to one project can open a ticket under another project of the same explicitly linked company team; the server validates that team membership. Contacts cannot select projects of unrelated companies.
 

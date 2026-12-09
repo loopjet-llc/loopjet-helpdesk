@@ -14,6 +14,7 @@ from frappe.utils import (
     time_diff_in_seconds,
 )
 
+from helpdesk.helpdesk.doctype.hd_service_level_agreement.utils import ticket_sla_disabled
 from helpdesk.utils import agent_only
 
 WorkingSeconds = Callable[[object, object], int | None]
@@ -49,7 +50,8 @@ def get_ticket_analytics(ticket: str) -> dict:
     working_seconds = working_seconds_fn(details.sla)
     messages = conversation(ticket)
     versions = version_changes(ticket)
-    spans = pause_spans(versions)
+    sla_disabled = ticket_sla_disabled()
+    spans = [] if sla_disabled else pause_spans(versions)
     events, gaps = event_series(messages, details, working_seconds, spans)
     return {
         "has_sla": bool(details.sla),
@@ -277,7 +279,7 @@ def churn(versions: list[frappe._dict]) -> dict:
     """Routing churn from Version field diffs recorded by track_changes."""
     changed = [field for version in versions for field, old, new in version.changed]
     return {
-        "sla_changes": changed.count("sla"),
+        "sla_changes": 0 if ticket_sla_disabled() else changed.count("sla"),
         "team_changes": changed.count("agent_group"),
     }
 
@@ -288,7 +290,8 @@ def version_changes(ticket: str) -> list[frappe._dict]:
         "Version",
         filters={"ref_doctype": "HD Ticket", "docname": ticket},
         fields=["creation", "data"],
-        order_by="creation asc",
+        order_by="creation asc, name asc",
+        limit_page_length=0,
         ignore_permissions=True,
     )
     versions = []
@@ -347,8 +350,9 @@ def build_timeline(
     ]
     # hold is a cumulative summary, not a point event; it sits before
     # resolution so the dashed leg reads "the clock to resolution stopped"
-    if hold := hold_node(details, working_seconds, spans):
-        nodes.append(hold)
+    if not ticket_sla_disabled():
+        if hold := hold_node(details, working_seconds, spans):
+            nodes.append(hold)
     nodes.append(resolution_node(details, working_seconds))
     return nodes
 

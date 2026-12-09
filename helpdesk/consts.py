@@ -18,6 +18,7 @@ SERVER_COMPUTED_FIELDS = [
     "resolution_by",
     "resolution_date",
     "status_category",
+    "status_periods",
     "on_hold_since",
     "first_response_time",
     "resolution_time",
@@ -46,6 +47,8 @@ CUSTOMER_HIDDEN_SLA_FIELDS = frozenset(
         "on_hold_since",
     }
 )
+
+TICKET_SLA_FIELDS = CUSTOMER_HIDDEN_SLA_FIELDS - {"first_responded_on", "resolution_date"}
 
 # kept out of the permlevel reset while a customer raises a ticket;
 # customer is here because the portal picker sends it and set_customer checks it

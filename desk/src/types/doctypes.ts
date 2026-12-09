@@ -107,6 +107,8 @@ export interface HDTicket extends DocType {
   key?: string;
   /** Status Category: Data */
   status_category?: string;
+  /** Status History: JSON */
+  status_periods?: string;
   /** Last Agent Response: Datetime */
   last_agent_response?: string;
   /** Last Customer Response: Datetime */

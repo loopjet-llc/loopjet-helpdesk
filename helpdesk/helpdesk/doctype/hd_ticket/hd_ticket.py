@@ -46,6 +46,7 @@ from helpdesk.helpdesk.utils.email import (
 )
 from helpdesk.notifications import clear as clear_notifications
 from helpdesk.notifications import notify_ticket_reopened
+from helpdesk.ticket_status_history import backfilled_periods, status_period
 from helpdesk.utils import (
     capture_event,
     get_agents_team,
@@ -56,7 +57,11 @@ from helpdesk.utils import (
     publish_event,
 )
 
-from ..hd_service_level_agreement.utils import get_sla
+from ..hd_service_level_agreement.utils import (
+    disabled_ticket_sla_values,
+    get_sla,
+    ticket_sla_disabled,
+)
 from .customer_edit_controller import CustomerEditController
 
 customer_not_allowed_fields = ["customer"]
@@ -65,19 +70,19 @@ customer_not_allowed_fields = ["customer"]
 class HDTicket(Document, CustomerEditController):
     @property
     def default_open_status(self):
-        return frappe.db.get_value(
-            "HD Service Level Agreement",
-            self.sla,
-            "default_ticket_status",
+        return self.sla_status_override(
+            "default_ticket_status"
         ) or frappe.db.get_single_value("HD Settings", "default_ticket_status")
 
     @property
     def ticket_reopen_status(self):
-        return frappe.db.get_value(
-            "HD Service Level Agreement",
-            self.sla,
-            "ticket_reopen_status",
+        return self.sla_status_override(
+            "ticket_reopen_status"
         ) or frappe.db.get_single_value("HD Settings", "ticket_reopen_status")
+
+    def sla_status_override(self, fieldname):
+        if self.sla and not ticket_sla_disabled():
+            return frappe.db.get_value("HD Service Level Agreement", self.sla, fieldname)
 
     def publish_update(self):
         room = get_doc_room("HD Ticket", self.name)
@@ -135,6 +140,7 @@ class HDTicket(Document, CustomerEditController):
             )
 
     def before_save(self):
+        self.record_status_period()
         self.set_resolution_date()
         self.apply_sla()
         self.handle_email_feedback()
@@ -142,6 +148,23 @@ class HDTicket(Document, CustomerEditController):
             self.raised_outside_working_hours = (
                 self.is_currently_outside_working_hours()
             )
+
+    def record_status_period(self):
+        previous = self.get_doc_before_save()
+        if not previous:
+            self.status_periods = frappe.as_json(
+                [status_period(self.status, self.creation)], indent=None
+            )
+            return
+
+        periods = frappe.parse_json(previous.status_periods) or backfilled_periods(
+            previous, self.modified
+        )
+        # Renaming a linked status changes the label without starting another period.
+        periods[-1]["status"] = previous.status
+        if self.status != previous.status:
+            periods.append(status_period(self.status, self.modified))
+        self.status_periods = frappe.as_json(periods, indent=None)
 
     def _get_rendered_template(
         self, content: str, default_content: str, args: dict[str, str] | None = None
@@ -1052,7 +1075,9 @@ class HDTicket(Document, CustomerEditController):
 
         If no SLA is found, clear the SLA fields. If an SLA is found, set the SLA field
         """
-        if sla := get_sla(self):
+        if ticket_sla_disabled():
+            self.update(disabled_ticket_sla_values())
+        elif sla := get_sla(self):
             self.sla = sla.name
         else:
             self.clear_sla_fields()
@@ -1078,7 +1103,7 @@ class HDTicket(Document, CustomerEditController):
             sla.apply(self)
 
     def get_sla(self):
-        if not self.sla:
+        if not self.sla or ticket_sla_disabled():
             return None
         return frappe.get_doc("HD Service Level Agreement", self.sla)
 
@@ -1634,6 +1659,9 @@ def close_tickets_after_n_days():
 
 
 def update_sla_status_in_ticket():
+    if ticket_sla_disabled():
+        return
+
     stale_tickets = frappe.get_all(
         "HD Ticket",
         filters={

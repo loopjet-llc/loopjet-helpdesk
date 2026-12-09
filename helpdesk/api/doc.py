@@ -7,8 +7,9 @@ from frappe.query_builder.functions import Date
 from pypika import Criterion
 
 from helpdesk.api.dashboard import COUNT_NAME
-from helpdesk.consts import CUSTOMER_HIDDEN_SLA_FIELDS
+from helpdesk.consts import CUSTOMER_HIDDEN_SLA_FIELDS, TICKET_SLA_FIELDS
 from helpdesk.customer_team import project_accounts_for_user
+from helpdesk.helpdesk.doctype.hd_service_level_agreement.utils import ticket_sla_disabled
 from helpdesk.utils import (
     agent_only,
     call_log_default_columns,
@@ -137,15 +138,16 @@ def get_list_data(
                 )
             filters.append(["customer", "=", project_customer])
 
+    sla_disabled = doctype == "HD Ticket" and ticket_sla_disabled()
+    hidden_fields = set()
     if doctype == "HD Ticket" and show_customer_portal_fields:
-        columns = [
-            column
-            for column in columns
-            if column.get("key") not in CUSTOMER_HIDDEN_SLA_FIELDS
-        ]
-        rows = [row for row in rows if row not in CUSTOMER_HIDDEN_SLA_FIELDS]
-        if group_by_field in CUSTOMER_HIDDEN_SLA_FIELDS:
-            group_by_field = None
+        hidden_fields = CUSTOMER_HIDDEN_SLA_FIELDS
+    elif sla_disabled:
+        hidden_fields = TICKET_SLA_FIELDS
+    columns = [column for column in columns if column.get("key") not in hidden_fields]
+    rows = [row for row in rows if row not in hidden_fields]
+    if group_by_field in hidden_fields:
+        group_by_field = None
 
     handle_at_me_support(filters)
     handle_assigned_on_filter(filters, doctype)
@@ -167,7 +169,7 @@ def get_list_data(
             rows.append("customer")
         rows.append("_seen") if "_seen" not in rows else rows
         # the SLA columns can't tell fulfilled from due without these, and no saved view lists them
-        if not show_customer_portal_fields:
+        if not show_customer_portal_fields and not sla_disabled:
             for field in SLA_ROW_FIELDS:
                 rows.append(field) if field not in rows else rows
 
@@ -219,7 +221,12 @@ def get_list_data(
             "options": field.options,
         }
         for field in fields
-        if field.label and field.fieldname
+        if (
+            field.label
+            and field.fieldname
+            and field.fieldname not in hidden_fields
+            and field.fieldname != "status_periods"
+        )
     ]
 
     std_fields = [
@@ -410,6 +417,8 @@ def get_filterable_fields(
     # TODO: Ritvik => till a better way we have for custom fields, just show custom fields
 
     res.extend(from_custom_fields)
+    if doctype == "HD Ticket" and ticket_sla_disabled():
+        res = [field for field in res if field["fieldname"] not in TICKET_SLA_FIELDS]
     if not show_customer_portal_fields and doctype == "HD Ticket":
         res.append(
             {

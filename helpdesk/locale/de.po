@@ -6768,3 +6768,19 @@ msgstr "{0} · Zuletzt aktiv {1}"
 #: helpdesk/helpdesk/doctype/hd_ticket_comment/hd_ticket_comment.py:156
 msgid "{} people reacted to your comment"
 msgstr "{} Personen haben auf Ihren Kommentar reagiert"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Time in current status"
+msgstr "Zeit im aktuellen Status"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Unknown duration"
+msgstr "Dauer unbekannt"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "At least {0}"
+msgstr "Mindestens {0}"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "{0} s"
+msgstr "{0} s"

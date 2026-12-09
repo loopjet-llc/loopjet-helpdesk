@@ -12,7 +12,9 @@ from helpdesk.consts import (
     CORE_TICKET_FIELDS,
     CUSTOMER_HIDDEN_SLA_FIELDS,
     DEFAULT_TICKET_TEMPLATE,
+    TICKET_SLA_FIELDS,
 )
+from helpdesk.helpdesk.doctype.hd_service_level_agreement.utils import ticket_sla_disabled
 from helpdesk.utils import is_agent
 
 AGENT_WORKFLOW_FIELDS = {"_assign", "_liked_by", "_user_tags"}
@@ -77,7 +79,10 @@ class TicketFields:
     @cached_property
     def visible_template_rows(self) -> list[frappe._dict]:
         return [
-            row for row in self.template_rows if row.fieldname not in self.hidden_fields
+            row for row in self.template_rows
+            if row.fieldname not in self.hidden_fields
+            and row.fieldname != "status_periods"
+            and not (ticket_sla_disabled() and row.fieldname in TICKET_SLA_FIELDS)
         ]
 
     @cached_property

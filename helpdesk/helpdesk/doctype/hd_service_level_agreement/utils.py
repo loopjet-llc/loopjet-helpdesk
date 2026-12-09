@@ -1,12 +1,32 @@
 import frappe
 from frappe.model.document import Document
 from frappe.query_builder import JoinType
-from frappe.utils import now_datetime
+from frappe.utils import cint, now_datetime
 from pypika import Criterion
 
 from helpdesk.utils import get_context
 
 DOCTYPE = "HD Service Level Agreement"
+
+
+def ticket_sla_disabled() -> bool:
+    return bool(cint(frappe.conf.get("disable_helpdesk_ticket_sla")))
+
+
+def disabled_ticket_sla_values() -> dict:
+    return {
+        "sla": None,
+        "agreement_status": None,
+        "response_by": None,
+        "resolution_by": None,
+        "service_level_agreement_creation": None,
+        "on_hold_since": None,
+        "total_hold_time": 0,
+        "first_response_failed_by": 0,
+        "resolution_failed_by": 0,
+        "first_response_time": 0,
+        "resolution_time": None,
+    }
 
 
 def get_sla(ticket: Document) -> frappe._dict | None:

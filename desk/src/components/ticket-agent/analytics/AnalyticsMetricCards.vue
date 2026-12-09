@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfigStore } from "@/stores/config";
 import { __ } from "@/translation";
 import { Tooltip } from "frappe-ui";
 import { computed } from "vue";
@@ -28,6 +29,7 @@ import { formatSeconds } from "./utils";
 
 const props = defineProps<{ metrics: AnalyticsMetrics }>();
 
+const configStore = useConfigStore();
 const cards = computed(() => [
   {
     label: __("Avg. agent response gap"),
@@ -39,10 +41,14 @@ const cards = computed(() => [
     value: formatSeconds(props.metrics.avg_customer_gap),
     description: __("Average time the customer took to reply to an agent"),
   },
-  {
-    label: __("Total hold time"),
-    value: formatSeconds(props.metrics.hold_time),
-    description: __("Time on hold with the SLA clock paused"),
-  },
+  ...(configStore.config.disable_ticket_sla
+    ? []
+    : [
+        {
+          label: __("Total hold time"),
+          value: formatSeconds(props.metrics.hold_time),
+          description: __("Time on hold with the SLA clock paused"),
+        },
+      ]),
 ]);
 </script>

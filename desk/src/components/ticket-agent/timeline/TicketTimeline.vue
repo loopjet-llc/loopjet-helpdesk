@@ -26,6 +26,20 @@
           </div>
         </template>
 
+        <template #icon-status-period>
+          <LucideClock class="size-4 text-ink-gray-5" />
+        </template>
+        <template #item-status-period="{ activity }">
+          <div class="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1 text-p-sm">
+            <span class="text-ink-gray-8">
+              {{ statusChangeText(activity.data as StatusChange) }}
+            </span>
+            <span class="text-p-xs text-ink-gray-5">
+              {{ dayjsLocal(activity.timestamp).format("L LT") }}
+            </span>
+          </div>
+        </template>
+
         <!-- reuse the framework row, bolding tag names alongside the actor -->
         <template #item-log="{ activity }">
           <LogItem :activity="withTagNamesBold(activity)" />
@@ -83,6 +97,15 @@
         </template>
       </ActivityTimeline>
     </TimelineContainer>
+    <div
+      v-if="currentPeriod"
+      class="flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-outline-gray-1 px-5 py-2 text-p-sm"
+    >
+      <span class="text-ink-gray-6">{{ __("Time in current status") }}</span>
+      <span class="font-medium tabular-nums text-ink-gray-9">
+        {{ __(ticket.doc?.status || currentPeriod.status) }} · {{ periodDuration(currentPeriod, now) }}
+      </span>
+    </div>
   </div>
   <TicketSplitModal
     :modelValue="Boolean(splitCommunication)"
@@ -124,6 +147,7 @@ export const SHARED_VISIBLE_TYPES: VisibleTypes = [
 
 <script setup lang="ts">
 import CallArea from "@/components/CallArea.vue";
+import { formatSeconds } from "@/components/ticket-agent/analytics/utils";
 import {
   ActivityIcon,
   CommentIcon,
@@ -139,6 +163,7 @@ import {
   type PinnedComment,
 } from "@/composables/useTicket";
 import { useAuthStore } from "@/stores/auth";
+import { useConfigStore } from "@/stores/config";
 import { globalStore } from "@/stores/globalStore";
 import { useUserStore } from "@/stores/user";
 import { __ } from "@/translation";
@@ -156,7 +181,8 @@ import {
   type EmailActivity,
   type LogActivity,
 } from "@framework/ui/ActivityTimeline";
-import { Button, Dropdown, call } from "frappe-ui";
+import { useTimestamp } from "@vueuse/core";
+import { Button, Dropdown, call, dayjsLocal } from "frappe-ui";
 import {
   computed,
   inject,
@@ -168,6 +194,7 @@ import {
   watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import LucideClock from "~icons/lucide/clock";
 import LucideSplit from "~icons/lucide/split";
 import { glideToRow } from "./glideToRow";
 import PinnedCommentsBar from "./PinnedCommentsBar.vue";
@@ -217,6 +244,44 @@ const pinnedComments = computed<PinnedComment[]>(() => {
 
 const _loading = computed(() => loading.value || calls.loading);
 
+type StatusPeriod = {
+  status: string;
+  started_at: string | null;
+  tracking_from: boolean;
+};
+
+type StatusChange = {
+  previous: StatusPeriod;
+  next: StatusPeriod;
+};
+
+const configStore = useConfigStore();
+const now = useTimestamp({ interval: 1000 });
+const statusPeriods = computed<StatusPeriod[]>(() => {
+  if (props.tab !== "activity" || !configStore.config.disable_ticket_sla) {
+    return [];
+  }
+  const periods = ticket.value.doc?.status_periods;
+  return periods ? JSON.parse(periods) : [];
+});
+const currentPeriod = computed(() => statusPeriods.value.at(-1));
+
+function periodDuration(period: StatusPeriod, end: number) {
+  if (!period.started_at) return __("Unknown duration");
+  const start = dayjsLocal(period.started_at).valueOf();
+  const seconds = Math.max(0, Math.floor((end - start) / 1000));
+  const duration = seconds < 60 ? __("{0} s", [seconds]) : formatSeconds(seconds)!;
+  return period.tracking_from ? __("At least {0}", [duration]) : duration;
+}
+
+function statusChangeText({ previous, next }: StatusChange) {
+  return __("{0} ({1}) → {2}", [
+    __(previous.status),
+    periodDuration(previous, dayjsLocal(next.started_at!).valueOf()),
+    __(next.status),
+  ]);
+}
+
 const feed = computed<Array<Activity | CustomActivity>>(() => {
   const callRows: CustomActivity[] = (calls.data ?? []).map((call: any) => ({
     type: "call",
@@ -224,21 +289,35 @@ const feed = computed<Array<Activity | CustomActivity>>(() => {
     timestamp: call.creation,
     data: { ...call, call_type: call.type },
   }));
-  return [...activities.value, ...callRows].sort((a, b) =>
+  const statusRows: CustomActivity[] = statusPeriods.value
+    .slice(1)
+    .map((next, index) => ({
+      type: "status-period",
+      key: `status-period:${index}`,
+      timestamp: next.started_at!,
+      data: { previous: statusPeriods.value[index], next },
+    }));
+  const visibleActivities = activities.value.filter((activity) => {
+    if (activity.type === "log") {
+      return !["edited", "created"].includes(activity.data?.subtype);
+    }
+    return !(
+      configStore.config.disable_ticket_sla &&
+      activity.type === "version" &&
+      (activity.data.fieldname === "sla" ||
+        (statusPeriods.value.length > 0 && activity.data.fieldname === "status"))
+    );
+  });
+  return [...visibleActivities, ...callRows, ...statusRows].sort((a, b) =>
     (a.timestamp ?? "").localeCompare(b.timestamp ?? "")
   );
 });
 
-// version fieldnames and noisy types are trimmed server-side (shared fetch);
-// per-tab type selection and the created/edited log cut happen here
-const filtered = computed(() => {
-  const rows = feed.value.filter(
-    (a) =>
-      !(a.type === "log" && ["edited", "created"].includes(a.data?.subtype))
-  );
-  if (props.tab === "activity") return rows;
-  return rows.filter((a) => a.type === props.tab);
-});
+const filtered = computed(() =>
+  props.tab === "activity"
+    ? feed.value
+    : feed.value.filter((activity) => activity.type === props.tab)
+);
 
 const emptyIcon = computed(
   () =>

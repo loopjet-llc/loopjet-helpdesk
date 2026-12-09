@@ -15,6 +15,7 @@
   "status",
   "priority",
   "status_category",
+  "status_periods",
   "cb00",
   "ticket_type",
   "agent_group",
@@ -107,6 +108,15 @@
    "options": "HD Ticket Status",
    "reqd": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "status_periods",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Status History",
+   "no_copy": 1,
+   "permlevel": 8,
+   "read_only": 1
   },
   {
    "fieldname": "priority",
