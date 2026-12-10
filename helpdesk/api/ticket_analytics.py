@@ -15,6 +15,7 @@ from frappe.utils import (
 )
 
 from helpdesk.helpdesk.doctype.hd_service_level_agreement.utils import ticket_sla_disabled
+from helpdesk.ticket_comment_visibility import INTERNAL_COMMUNICATION_FIELD, PUBLIC_NOTE_FIELD
 from helpdesk.utils import agent_only
 
 WorkingSeconds = Callable[[object, object], int | None]
@@ -234,6 +235,14 @@ def summary(
                 "reference_doctype": "HD Ticket",
                 "reference_name": ticket,
                 "comment_type": "Comment",
+                PUBLIC_NOTE_FIELD: 0,
+            },
+        ) + frappe.db.count(
+            "Communication",
+            {
+                "reference_doctype": "HD Ticket",
+                "reference_name": ticket,
+                INTERNAL_COMMUNICATION_FIELD: 1,
             },
         ),
         "agents_involved": [

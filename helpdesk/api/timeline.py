@@ -5,6 +5,11 @@ import frappe
 from frappe import _
 
 from helpdesk.helpdesk.doctype.hd_ticket.api import get_call_logs
+from helpdesk.ticket_comment_visibility import (
+    INTERNAL_COMMUNICATION_FIELD,
+    PUBLIC_NOTE_FIELD,
+    ticket_comment_communication,
+)
 from helpdesk.utils import is_agent
 
 
@@ -21,16 +26,28 @@ def get_comment_extras(ticket: str) -> dict:
             "reference_name": ticket,
             "comment_type": "Comment",
         },
-        fields=["name", "owner", "content", "is_pinned"],
+        fields=["name", "owner", "content", "is_pinned", PUBLIC_NOTE_FIELD],
         order_by="creation asc",
         limit_page_length=0,
     )
-    # the ticket gate above is the whole read rule for agent comments
+    can_write = frappe.has_permission("HD Ticket", "write", ticket)
+    owner = frappe.session.user
     names = [row.name for row in rows]
-    extras = {name: {"reactions": [], "attachments": []} for name in names}
+    extras = {
+        row.name: {
+            "reactions": [],
+            "attachments": [],
+            "visibility": {
+                "public": bool(row[PUBLIC_NOTE_FIELD]),
+                "can_change": can_write and row.owner == owner,
+            },
+        }
+        for row in rows
+    }
     result = {
         "comments": extras,
         "pinned_comments": [row.name for row in rows if row.is_pinned],
+        "communication_visibility": get_communication_visibility(ticket, can_write),
     }
     if not names:
         return result
@@ -38,6 +55,35 @@ def get_comment_extras(ticket: str) -> dict:
     if frappe.db.get_single_value("HD Settings", "enable_comment_reactions"):
         add_reactions(extras, names)
     return result
+
+
+def get_communication_visibility(ticket: str, can_write: bool) -> dict:
+    rows = frappe.get_all(
+        "Communication",
+        filters={
+            "reference_doctype": "HD Ticket",
+            "reference_name": ticket,
+            "sent_or_received": "Sent",
+        },
+        fields=[
+            "name",
+            "reference_doctype",
+            "communication_type",
+            "sent_or_received",
+            "sender",
+            "owner",
+            "bcc",
+            INTERNAL_COMMUNICATION_FIELD,
+        ],
+    )
+    return {
+        row.name: {
+            "public": not row[INTERNAL_COMMUNICATION_FIELD],
+            "can_change": can_write and row.owner == frappe.session.user,
+        }
+        for row in rows
+        if ticket_comment_communication(row)
+    }
 
 
 @frappe.whitelist()

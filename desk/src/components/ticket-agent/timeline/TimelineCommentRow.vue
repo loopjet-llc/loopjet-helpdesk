@@ -12,6 +12,11 @@
           <span class="truncate text-base font-medium text-ink-gray-6">
             {{ activity.author.fullname }}
           </span>
+          <Badge
+            v-if="extras.visibility"
+            theme="gray"
+            :label="extras.visibility.public ? __('Public') : __('Internal')"
+          />
           <Badge v-if="pinned" theme="gray" :label="__('Pinned')">
             <template #prefix><PinIcon class="size-3" /></template>
           </Badge>
@@ -31,6 +36,7 @@
             >
               <Button
                 icon="lucide-more-horizontal"
+                :aria-label="__('Comment actions')"
                 class="text-ink-gray-5"
                 variant="ghost"
               />
@@ -82,7 +88,13 @@ import { storeToRefs } from "pinia";
 import { computed, h, ref } from "vue";
 import TimelineReactions from "./TimelineReactions.vue";
 
+export interface CommentVisibility {
+  public: boolean;
+  can_change: boolean;
+}
+
 export interface CommentExtras {
+  visibility?: CommentVisibility;
   reactions: InstanceType<typeof TimelineReactions>["$props"]["reactions"];
   attachments: Array<{ file_name: string; file_url: string }>;
 }
@@ -98,7 +110,10 @@ const props = defineProps<{
   pinned: boolean;
   pinCount: number;
 }>();
-const emit = defineEmits<{ update: [] }>();
+const emit = defineEmits<{
+  update: [];
+  changeVisibility: [visibility: CommentVisibility];
+}>();
 
 const authStore = useAuthStore();
 const { getUser } = useUserStore();
@@ -141,6 +156,19 @@ const kebabOptions = computed(() => [
       slots: { label: pinLimitLabel },
     }),
   },
+  ...(props.extras.visibility?.can_change && !props.activity.pending
+    ? [
+        {
+          label: props.extras.visibility.public
+            ? __("Make internal")
+            : __("Make public"),
+          icon: props.extras.visibility.public
+            ? "lucide-lock"
+            : "lucide-lock-open",
+          onClick: () => emit("changeVisibility", props.extras.visibility!),
+        },
+      ]
+    : []),
   // only the author edits or deletes; anyone may share the link
   ...(isOwner.value && !isMergeMarker.value
     ? [

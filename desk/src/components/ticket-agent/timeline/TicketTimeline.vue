@@ -30,7 +30,9 @@
           <LucideClock class="size-4 text-ink-gray-5" />
         </template>
         <template #item-status-period="{ activity }">
-          <div class="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1 text-p-sm">
+          <div
+            class="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1 text-p-sm"
+          >
             <span class="text-ink-gray-8">
               {{ statusChangeText(activity.data as StatusChange) }}
             </span>
@@ -52,13 +54,27 @@
             :pinned="pinnedNames.has(activity.data.name)"
             :pin-count="pinnedNames.size"
             @update="refresh"
+            @change-visibility="
+              (visibility) =>
+                openVisibilityDialog('Comment', activity.data.name, visibility)
+            "
           />
         </template>
 
         <template #item-email="{ activity }">
           <EmailItem :email="withEmailFixups(activity)">
             <template #actions>
+              <Badge
+                v-if="communicationVisibility(activity)"
+                theme="gray"
+                :label="
+                  communicationIsInternal(activity)
+                    ? __('Internal')
+                    : __('Public')
+                "
+              />
               <Button
+                v-if="!communicationIsInternal(activity)"
                 variant="ghost"
                 :tooltip="__('Reply')"
                 @click="reply(activity)"
@@ -66,6 +82,7 @@
                 <template #icon><ReplyIcon class="text-ink-gray-7" /></template>
               </Button>
               <Button
+                v-if="!communicationIsInternal(activity)"
                 variant="ghost"
                 :tooltip="__('Reply All')"
                 @click="replyAll(activity)"
@@ -77,6 +94,7 @@
               <Dropdown align="end" :options="emailOptions(activity)">
                 <Button
                   icon="lucide-more-horizontal"
+                  :aria-label="__('Comment actions')"
                   class="!text-ink-gray-7"
                   variant="ghost"
                 />
@@ -103,10 +121,44 @@
     >
       <span class="text-ink-gray-6">{{ __("Time in current status") }}</span>
       <span class="font-medium tabular-nums text-ink-gray-9">
-        {{ __(ticket.doc?.status || currentPeriod.status) }} · {{ periodDuration(currentPeriod, now) }}
+        {{ __(ticket.doc?.status || currentPeriod.status) }} ·
+        {{ periodDuration(currentPeriod, now) }}
       </span>
     </div>
   </div>
+  <Dialog
+    v-model:open="showVisibilityDialog"
+    :title="
+      visibilityAction?.public
+        ? __('Make comment internal?')
+        : __('Make comment public?')
+    "
+  >
+    <template #default>
+      <p class="text-base text-ink-gray-7">
+        {{
+          visibilityAction?.public
+            ? __(
+                "The comment will disappear from the customer portal. Recipients keep any emails already sent."
+              )
+            : __(
+                "Anyone with access to the ticket in the customer portal can read this comment. No email will be sent."
+              )
+        }}
+      </p>
+    </template>
+    <template #actions>
+      <Button :label="__('Cancel')" @click="showVisibilityDialog = false" />
+      <Button
+        variant="solid"
+        :label="
+          visibilityAction?.public ? __('Make internal') : __('Make public')
+        "
+        :loading="changeVisibility.loading"
+        @click="submitVisibility"
+      />
+    </template>
+  </Dialog>
   <TicketSplitModal
     :modelValue="Boolean(splitCommunication)"
     @update:modelValue="splitCommunication = ''"
@@ -182,7 +234,16 @@ import {
   type LogActivity,
 } from "@framework/ui/ActivityTimeline";
 import { useTimestamp } from "@vueuse/core";
-import { Button, Dropdown, call, dayjsLocal } from "frappe-ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  Dropdown,
+  call,
+  createResource,
+  dayjsLocal,
+  toast,
+} from "frappe-ui";
 import {
   computed,
   inject,
@@ -198,7 +259,10 @@ import LucideClock from "~icons/lucide/clock";
 import LucideSplit from "~icons/lucide/split";
 import { glideToRow } from "./glideToRow";
 import PinnedCommentsBar from "./PinnedCommentsBar.vue";
-import TimelineCommentRow, { CommentExtras } from "./TimelineCommentRow.vue";
+import TimelineCommentRow, {
+  type CommentExtras,
+  type CommentVisibility,
+} from "./TimelineCommentRow.vue";
 
 const props = defineProps<{
   ticketId: string;
@@ -270,7 +334,8 @@ function periodDuration(period: StatusPeriod, end: number) {
   if (!period.started_at) return __("Unknown duration");
   const start = dayjsLocal(period.started_at).valueOf();
   const seconds = Math.max(0, Math.floor((end - start) / 1000));
-  const duration = seconds < 60 ? __("{0} s", [seconds]) : formatSeconds(seconds)!;
+  const duration =
+    seconds < 60 ? __("{0} s", [seconds]) : formatSeconds(seconds)!;
   return period.tracking_from ? __("At least {0}", [duration]) : duration;
 }
 
@@ -305,7 +370,8 @@ const feed = computed<Array<Activity | CustomActivity>>(() => {
       configStore.config.disable_ticket_sla &&
       activity.type === "version" &&
       (activity.data.fieldname === "sla" ||
-        (statusPeriods.value.length > 0 && activity.data.fieldname === "status"))
+        (statusPeriods.value.length > 0 &&
+          activity.data.fieldname === "status"))
     );
   });
   return [...visibleActivities, ...callRows, ...statusRows].sort((a, b) =>
@@ -328,14 +394,78 @@ const emptyIcon = computed(
     }[props.tab] ?? ActivityIcon)
 );
 
+function communicationVisibility(activity: EmailActivity) {
+  return extras.data?.communication_visibility?.[activity.data.name];
+}
+
+function communicationIsInternal(activity: EmailActivity) {
+  return communicationVisibility(activity)?.public === false;
+}
+
+const visibilityAction = ref<{
+  doctype: "Comment" | "Communication";
+  name: string;
+  public: boolean;
+}>();
+const showVisibilityDialog = computed({
+  get: () => Boolean(visibilityAction.value),
+  set: (open) => {
+    if (!open) visibilityAction.value = undefined;
+  },
+});
+const changeVisibility = createResource({
+  url: "helpdesk.api.comment.set_visibility",
+  onError: () => {},
+});
+
+function openVisibilityDialog(
+  doctype: "Comment" | "Communication",
+  name: string,
+  visibility: CommentVisibility
+) {
+  visibilityAction.value = { doctype, name, public: visibility.public };
+}
+
+async function submitVisibility() {
+  const action = visibilityAction.value;
+  if (!action || changeVisibility.loading) return;
+  try {
+    await changeVisibility.submit({ ...action, public: !action.public });
+    showVisibilityDialog.value = false;
+    refresh();
+    toast.success(
+      action.public ? __("Comment is internal") : __("Comment is public")
+    );
+  } catch (error) {
+    toast.error(
+      error?.messages?.[0] ?? __("Could not change comment visibility")
+    );
+  }
+}
+
 function emailOptions(activity: EmailActivity) {
+  const visibility = communicationVisibility(activity);
   return [
     {
       label: __("Copy link"),
       icon: "lucide-link",
       onClick: () => copyActivityLink("communication", activity.data.name),
     },
-    ...(showSplitOption(activity)
+    ...(visibility?.can_change
+      ? [
+          {
+            label: visibility.public ? __("Make internal") : __("Make public"),
+            icon: visibility.public ? "lucide-lock" : "lucide-lock-open",
+            onClick: () =>
+              openVisibilityDialog(
+                "Communication",
+                activity.data.name,
+                visibility
+              ),
+          },
+        ]
+      : []),
+    ...(!communicationIsInternal(activity) && showSplitOption(activity)
       ? [
           {
             label: __("Split Ticket"),
@@ -414,6 +544,13 @@ function withEmailFixups(activity: EmailActivity): EmailActivity {
   const data = { ...activity.data };
   // portal tickets have no real delivery pipeline; hide the badge
   if (ticket.value?.doc?.via_customer_portal) delete data.deliveryStatus;
+  if (communicationIsInternal(activity) && data.attachments?.length) {
+    data.attachments = Array.from(
+      new Map(
+        data.attachments.map((attachment) => [attachment.file_url, attachment])
+      ).values()
+    );
+  }
   if (isPlainText(data.content)) {
     data.content = data.content.replace(/\n/g, "<br>");
   }
@@ -575,6 +712,10 @@ function reloadPinsOnChange(payload: unknown) {
     extras.reload();
 }
 
+function refreshOnVisibilityChange({ ticket_id }: { ticket_id: string }) {
+  if (ticket_id === props.ticketId) refresh();
+}
+
 let unregisterFeed: () => void;
 
 onMounted(() => {
@@ -585,6 +726,7 @@ onMounted(() => {
       if (data.ticket_id === props.ticketId) extras.reload();
     }
   );
+  $socket.on("helpdesk:comment-visibility-update", refreshOnVisibilityChange);
   $socket.on("docinfo_update", enrichLiveComment);
   $socket.on("docinfo_update", reloadPinsOnChange);
 });
@@ -592,6 +734,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unregisterFeed?.();
   $socket.off("helpdesk:comment-reaction-update");
+  $socket.off("helpdesk:comment-visibility-update", refreshOnVisibilityChange);
   $socket.off("docinfo_update", enrichLiveComment);
   $socket.off("docinfo_update", reloadPinsOnChange);
 });

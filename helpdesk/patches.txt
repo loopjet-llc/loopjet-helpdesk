@@ -66,3 +66,4 @@ helpdesk.patches.backfill_template_field_visible_to
 helpdesk.patches.show_ticket_field_permission_notice
 helpdesk.patches.backfill_customer_assignee_from_raiser
 helpdesk.patches.backfill_ticket_status_periods
+helpdesk.patches.setup_ticket_comment_visibility

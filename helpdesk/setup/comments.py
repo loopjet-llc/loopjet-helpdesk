@@ -27,6 +27,45 @@ COMMENT_CUSTOM_FIELDS = {
 }
 
 
+def setup_ticket_comment_visibility():
+    create_custom_fields(
+        {
+            "Comment": [
+                {
+                    "fieldname": "hd_portal_visible",
+                    "label": "Visible in Helpdesk Customer Portal",
+                    "fieldtype": "Check",
+                    "insert_after": "published",
+                    "default": "0",
+                    "hidden": 1,
+                    "read_only": 1,
+                    "no_copy": 1,
+                }
+            ],
+            "Communication": [
+                {
+                    "fieldname": "hd_portal_internal",
+                    "label": "Internal in Helpdesk Customer Portal",
+                    "fieldtype": "Check",
+                    "insert_after": "reference_name",
+                    "default": "0",
+                    "hidden": 1,
+                    "read_only": 1,
+                },
+                {
+                    "fieldname": "hd_portal_attachment_aliases",
+                    "label": "Helpdesk Portal Attachment References",
+                    "fieldtype": "JSON",
+                    "insert_after": "hd_portal_internal",
+                    "hidden": 1,
+                    "read_only": 1,
+                    "no_copy": 1,
+                },
+            ],
+        }
+    )
+
+
 def setup_comments_and_notifications():
     """Schema for core Comment / Notification Log adoption.
 
@@ -35,6 +74,7 @@ def setup_comments_and_notifications():
     create_custom_fields(COMMENT_CUSTOM_FIELDS)
     add_notification_types()
     add_comment_permissions()
+    setup_ticket_comment_visibility()
 
 
 def add_notification_types():

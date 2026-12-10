@@ -101,6 +101,9 @@ doc_events = {
     "Notification Log": {
         "before_insert": "helpdesk.extends.notification_log.before_insert",
     },
+    "Communication": {
+        "validate": "helpdesk.extends.communication.validate",
+    },
     "Comment": {
         "before_insert": "helpdesk.extends.comment.before_insert",
         "validate": "helpdesk.extends.comment.validate",
@@ -110,6 +113,7 @@ doc_events = {
 
 # For List View
 permission_query_conditions = {
+    "Communication": "helpdesk.extends.communication.permission_query",
     "HD Ticket": "helpdesk.helpdesk.doctype.hd_ticket.hd_ticket.permission_query",
     "HD Saved Reply": "helpdesk.helpdesk.doctype.hd_saved_reply.hd_saved_reply.permission_query",
     "HD Customer": "helpdesk.helpdesk.doctype.hd_customer.hd_customer.permission_query",
@@ -122,9 +126,15 @@ has_permission = {
     "HD Saved Reply": "helpdesk.helpdesk.doctype.hd_saved_reply.hd_saved_reply.has_permission",
     "HD Customer": "helpdesk.helpdesk.doctype.hd_customer.hd_customer.has_permission",
     "Comment": "helpdesk.extends.comment.has_permission",
+    "Communication": "helpdesk.extends.communication.has_permission",
 }
 
 override_whitelisted_methods = {
+    "frappe.desk.form.load.getdoc": "helpdesk.overrides.desk_activity.getdoc",
+    "frappe.desk.form.load.get_docinfo": "helpdesk.overrides.desk_activity.get_docinfo",
+    "frappe.desk.form.load.get_communications": "helpdesk.overrides.desk_activity.get_communications",
+    "frappe.desk.form.activity.get_activity_timeline": "helpdesk.overrides.desk_activity.get_activity_timeline",
+    "frappe.desk.form.activity.get_more_email_activities": "helpdesk.overrides.desk_activity.get_more_email_activities",
     "frappe.realtime.has_permission": "helpdesk.overrides.realtime.has_permission",
     "frappe.realtime.can_subscribe_doc": "helpdesk.overrides.realtime.can_subscribe_doc",
 }

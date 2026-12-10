@@ -15,6 +15,11 @@ from helpdesk.helpdesk.doctype.hd_settings.helpers import get_rendered_banner_ms
 from helpdesk.helpdesk.doctype.hd_ticket.recipients import (
     get_public_comment_recipients as resolve_public_comment_recipients,
 )
+from helpdesk.ticket_comment_visibility import (
+    INTERNAL_COMMUNICATION_FIELD,
+    portal_entry_content,
+    portal_notes,
+)
 from helpdesk.ticket_fields import TicketFields
 from helpdesk.utils import agent_only, is_agent, parse_call_logs
 
@@ -124,14 +129,20 @@ def get_communications(ticket: str):
         )
         .where(QBCommunication.reference_doctype == "HD Ticket")
         .where(QBCommunication.reference_name == ticket)
+        .where(
+            QBCommunication[INTERNAL_COMMUNICATION_FIELD].isnull()
+            | (QBCommunication[INTERNAL_COMMUNICATION_FIELD] == 0)
+        )
         .orderby(QBCommunication.creation, order=Order.asc)
         .run(as_dict=True)
     )
     for c in communications:
-        c.attachments = get_attachments("Communication", c.name)
+        c.content, c.attachments = portal_entry_content("Communication", c.name, c.content)
         user_id = c.user if c.sent_or_received == "Sent" and c.user else c.sender
         c.user = get_user_info_for_avatar(user_id)
-    return communications
+    return sorted(
+        [*communications, *portal_notes(ticket)], key=lambda entry: entry.creation
+    )
 
 
 def get_call_logs(ticket: str):

@@ -1,5 +1,8 @@
 import type { TicketAnalytics } from "@/components/ticket-agent/analytics/types";
-import type { CommentExtras } from "@/components/ticket-agent/timeline/TimelineCommentRow.vue";
+import type {
+  CommentExtras,
+  CommentVisibility,
+} from "@/components/ticket-agent/timeline/TimelineCommentRow.vue";
 import { useNotificationStore } from "@/stores/notification";
 import { __ } from "@/translation";
 import type {
@@ -28,6 +31,7 @@ interface MapValue {
 
 export interface TicketCommentExtras {
   comments: Record<string, CommentExtras>;
+  communication_visibility: Record<string, CommentVisibility>;
   // oldest first, so a pin's position is its "N:" in the pinned bar
   pinned_comments: string[];
 }

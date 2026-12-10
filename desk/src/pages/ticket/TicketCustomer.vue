@@ -186,7 +186,6 @@ const { getStatus } = useTicketStatusStore();
 
 const ticket = createResource({
   url: "helpdesk.helpdesk.doctype.hd_ticket.api.get_one",
-  cache: ["Ticket", props.ticketId],
   params: {
     name: props.ticketId,
   },

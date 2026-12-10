@@ -7,6 +7,7 @@ tickets, so without these they would reach the comments on them too.
 import frappe
 from frappe import _
 
+from helpdesk.ticket_comment_visibility import PUBLIC_NOTE_FIELD, ticket_note
 from helpdesk.utils import is_admin, is_agent
 
 MAX_PINNED_COMMENTS = 5
@@ -23,7 +24,12 @@ def before_insert(doc, method: str | None = None):
 
 
 def validate(doc, method: str | None = None):
-    """Caps pinned comments per ticket so the pinned bar stays readable."""
+    previous = doc.get_doc_before_save()
+    if ticket_note(doc) and bool(doc.get(PUBLIC_NOTE_FIELD)) != bool(
+        previous and previous.get(PUBLIC_NOTE_FIELD)
+    ):
+        frappe.throw(_("Use the comment visibility action."), frappe.PermissionError)
+
     if doc.reference_doctype != "HD Ticket" or not doc.is_pinned:
         return
     if not doc.has_value_changed("is_pinned"):

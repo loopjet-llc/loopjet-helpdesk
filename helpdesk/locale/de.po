@@ -6784,3 +6784,47 @@ msgstr "Mindestens {0}"
 #: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
 msgid "{0} s"
 msgstr "{0} s"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Comment actions"
+msgstr "Kommentaraktionen"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Internal"
+msgstr "Intern"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Make internal"
+msgstr "Intern machen"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Make public"
+msgstr "Öffentlich machen"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Make comment internal?"
+msgstr "Kommentar intern machen?"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Make comment public?"
+msgstr "Kommentar öffentlich machen?"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "The comment will disappear from the customer portal. Recipients keep any emails already sent."
+msgstr "Der Kommentar verschwindet aus dem Kundenportal. Bereits versandte E-Mails bleiben bei den Empfängern."
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Anyone with access to the ticket in the customer portal can read this comment. No email will be sent."
+msgstr "Alle mit Zugriff auf das Ticket im Kundenportal können diesen Kommentar lesen. Es wird keine E-Mail versendet."
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Comment is internal"
+msgstr "Der Kommentar ist intern"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Comment is public"
+msgstr "Der Kommentar ist öffentlich"
+
+#: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
+msgid "Could not change comment visibility"
+msgstr "Die Sichtbarkeit konnte nicht geändert werden"
