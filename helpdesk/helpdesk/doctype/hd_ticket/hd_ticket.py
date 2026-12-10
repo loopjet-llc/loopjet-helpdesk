@@ -932,6 +932,7 @@ class HDTicket(Document, CustomerEditController):
         c.reference_name = self.name
         c.ignore_permissions = True
         c.ignore_mandatory = True
+        c.flags.initial_ticket_message = new_ticket
         c.save(ignore_permissions=True)
 
         for user in mentions:
@@ -980,11 +981,13 @@ class HDTicket(Document, CustomerEditController):
     def send_reply_email_to_agent(
         self, message: str = "Please check the latest update on the portal."
     ):
-        assigned_agents = self.get_assigned_agents()
-        if not assigned_agents:
-            return
+        from helpdesk.email_digest import without_digest_agents
 
-        recipients = [a.get("name") for a in self.get_assigned_agents()]
+        recipients = without_digest_agents(
+            [agent.name for agent in (self.get_assigned_agents() or [])]
+        )
+        if not recipients:
+            return
 
         email_content = frappe.db.get_single_value(
             "HD Settings", "reply_email_to_agent_content"

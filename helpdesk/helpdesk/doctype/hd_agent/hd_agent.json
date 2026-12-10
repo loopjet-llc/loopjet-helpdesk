@@ -12,7 +12,8 @@
   "is_active",
   "availability",
   "availability_changed_on",
-  "availability_changed_by"
+  "availability_changed_by",
+  "email_digest_enabled"
  ],
  "fields": [
   {
@@ -60,11 +61,18 @@
    "label": "Availability Changed By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Send a summary of Helpdesk activity every three hours when there are updates.",
+   "fieldname": "email_digest_enabled",
+   "fieldtype": "Check",
+   "label": "Helpdesk Email Digest"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-28 12:00:00.000000",
+ "modified": "2026-12-11 04:00:00.000000",
  "modified_by": "Administrator",
  "module": "Helpdesk",
  "name": "HD Agent",

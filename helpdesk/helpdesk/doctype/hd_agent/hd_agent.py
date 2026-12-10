@@ -48,6 +48,14 @@ class HDAgent(Document):
         self.set_user_roles()
 
     def on_update(self):
+        if (
+            self.get_doc_before_save()
+            and not self.email_digest_enabled
+            and self.has_value_changed("email_digest_enabled")
+        ):
+            from helpdesk.email_digest import ITEM
+
+            frappe.db.delete(ITEM, {"agent": self.user})
         self.publish_availability_update()
         self.capture_availability_telemetry()
 

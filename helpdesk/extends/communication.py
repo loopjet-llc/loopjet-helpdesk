@@ -29,3 +29,13 @@ def permission_query(user: str | None = None, doctype: str | None = None):
     if not is_agent(user):
         communication = frappe.qb.DocType("Communication")
         return Coalesce(communication[INTERNAL_COMMUNICATION_FIELD], 0) == 0
+
+
+class DigestCommunication:
+    def mail_cc(self, is_inbound_mail_communcation=False, include_sender=False):
+        recipients = super().mail_cc(is_inbound_mail_communcation, include_sender)
+        if is_inbound_mail_communcation and self.reference_doctype == "HD Ticket":
+            from helpdesk.email_digest import without_digest_agents
+
+            return without_digest_agents(recipients)
+        return recipients

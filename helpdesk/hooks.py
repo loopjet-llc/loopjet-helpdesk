@@ -34,6 +34,7 @@ after_migrate = [
 sqlite_search = ["helpdesk.search_sqlite.HelpdeskSearch"]
 
 scheduler_events = {
+    "cron": {"0 */3 * * *": ["helpdesk.email_digest.send_digests"]},
     "all": [
         "helpdesk.search.build_index_if_not_exists",
         "helpdesk.search.download_corpus",
@@ -74,7 +75,21 @@ user_invitation = {
     "extra_invite_params": ["customer", "contact"],
 }
 
+extend_doctype_class = {
+    "Notification": ["helpdesk.email_digest.TicketNotificationDigest"],
+    "Notification Log": ["helpdesk.extends.notification_log.DigestNotificationLog"],
+    "Communication": ["helpdesk.extends.communication.DigestCommunication"],
+}
+
 doc_events = {
+    "HD Ticket": {
+        "after_insert": "helpdesk.email_digest.record_new_ticket",
+        "on_update": "helpdesk.email_digest.record_ticket_update",
+    },
+    "ToDo": {
+        "after_insert": "helpdesk.email_digest.record_assignment",
+        "on_update": "helpdesk.email_digest.record_assignment",
+    },
     "Assignment Rule": {
         "on_trash": "helpdesk.extends.assignment_rule.on_assignment_rule_trash",
         "validate": "helpdesk.extends.assignment_rule.on_assignment_rule_validate",
@@ -103,9 +118,13 @@ doc_events = {
     },
     "Communication": {
         "validate": "helpdesk.extends.communication.validate",
+        "after_insert": "helpdesk.email_digest.record_message",
+        "on_update": "helpdesk.email_digest.record_message_edit",
     },
     "Comment": {
         "before_insert": "helpdesk.extends.comment.before_insert",
+        "after_insert": "helpdesk.email_digest.record_message",
+        "on_update": "helpdesk.email_digest.record_message_edit",
         "validate": "helpdesk.extends.comment.validate",
         "on_trash": "helpdesk.extends.comment.on_trash",
     },
