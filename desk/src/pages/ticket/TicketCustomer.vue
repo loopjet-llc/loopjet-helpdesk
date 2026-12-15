@@ -18,7 +18,19 @@
           @click="reopenTicket.submit()"
         />
         <Button
-          v-if="ticket.data.status !== 'Closed'"
+          v-if="ticket.data.can_resolve"
+          :label="__('Mark as resolved')"
+          variant="solid"
+          :disabled="send.loading"
+          :loading="resolveTicket.loading"
+          @click="resolveTicket.submit()"
+        >
+          <template #prefix>
+            <LucideCheck class="size-4" />
+          </template>
+        </Button>
+        <Button
+          v-else-if="ticket.data.status !== 'Closed'"
           :label="__('Close')"
           theme="gray"
           variant="solid"
@@ -101,7 +113,9 @@
               >
                 <span class="inline-flex">
                   <Button
-                    :label="__('Send')"
+                    :label="
+                      ticket.data.can_resolve ? __('Send and reopen') : __('Send')
+                    "
                     theme="gray"
                     variant="solid"
                     :disabled="!canSend"
@@ -125,6 +139,7 @@
 import { LayoutHeader } from "@/components";
 import TicketProjectTag from "@/components/ticket/TicketProjectTag.vue";
 import { useCustomerProjects } from "@/composables/useCustomerProjects";
+import { useCustomerReviewResolution } from "@/composables/useCustomerReviewResolution";
 import TicketCustomerSidebar from "@/components/ticket/TicketCustomerSidebar.vue";
 import {
   createToast,
@@ -225,6 +240,11 @@ const reopenTicket = createResource({
   },
 });
 
+const resolveTicket = useCustomerReviewResolution(
+  () => props.ticketId,
+  () => ticket.reload()
+);
+
 provide(ITicket, ticket);
 const { isUploading, track } = useUploadTracker();
 
@@ -232,7 +252,10 @@ const { isUploading, track } = useUploadTracker();
 // render, which let the button paint enabled before flipping to disabled
 const canSend = computed(
   () =>
-    !isContentEmpty(editorContent.value) && !send.loading && !isUploading.value
+    !isContentEmpty(editorContent.value) &&
+    !send.loading &&
+    !resolveTicket.loading &&
+    !isUploading.value
 );
 const editor = ref(null);
 const editorContent = ref("");

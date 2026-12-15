@@ -52,6 +52,22 @@ def reopen(name: str) -> dict:
     return {"status": doc.status}
 
 
+@frappe.whitelist(methods=["POST"])
+def resolve_customer_review(name: str) -> dict:
+    """Accept the resolution of a ticket that is ready for customer review."""
+    doc = frappe.get_doc("HD Ticket", name, for_update=True)
+    doc.check_permission("write")
+    if not doc.is_awaiting_customer_approval():
+        frappe.throw(
+            _("Only tickets ready for review can be marked as resolved."),
+            frappe.ValidationError,
+        )
+    doc.status = "Resolved"
+    doc.flags.customer_approved_resolution = True
+    doc.save()
+    return {"status": doc.status}
+
+
 @frappe.whitelist()
 def get_one(name: str):
     """The customer portal's ticket page: the ticket as this user may read it,
@@ -61,6 +77,7 @@ def get_one(name: str):
 
     doc = frappe.get_doc("HD Ticket", name)
     can_reopen = doc.status_category == "Resolved" and not doc.is_merged
+    can_resolve = doc.is_awaiting_customer_approval() and doc.has_permission("write")
     # strips permlevel fields the caller cannot read; no-op for agents
     doc.apply_fieldlevel_read_permissions()
     ticket = fields.strip_hidden_fields(doc.as_dict())
@@ -79,6 +96,7 @@ def get_one(name: str):
     return {
         **ticket,
         "can_reopen": can_reopen,
+        "can_resolve": can_resolve,
         "communications": get_communications(name),
         "contact": contact,
         "template": {"fields": fields.get_form()},

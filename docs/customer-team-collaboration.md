@@ -52,3 +52,13 @@ not appear in the assignment or mention picker.
 Set `project_label` on `DHW-ERP` to `DHW ERP` and on `Deutsche
 Hochschulwerbung und -vertriebs GmbH` to `CloudMensa` after the schema
 migration. The two customer records and their tickets remain separate.
+
+## Accepting a ticket resolution
+
+In the customer ticket detail and board panel, a ticket in
+`Fertig zur Freigabe` shows **Mark as resolved** to users with write access
+to the ticket. The server checks the current status and permission before
+setting `Resolved` through the regular ticket lifecycle. Merged tickets
+cannot be accepted. A customer who needs more work can use **Send and reopen**.
+It submits their comment through the normal reply flow and applies the
+configured reopen status.

@@ -4,6 +4,7 @@ from frappe.model import no_value_fields
 
 from helpdesk.consts import (
     CUSTOMER_ALWAYS_WRITABLE_FIELDS,
+    CUSTOMER_APPROVAL_STATUS,
     PORTAL_INSERT_EXEMPT_FIELDS,
     SERVER_COMPUTED_FIELDS,
 )
@@ -79,6 +80,9 @@ class CustomerEditController:
         )
         frappe.throw(message.format(labels), frappe.PermissionError)
 
+    def is_awaiting_customer_approval(self) -> bool:
+        return self.status == CUSTOMER_APPROVAL_STATUS and not self.is_merged
+
     def customer_writable_after_create(self) -> set[str]:
         """Close, rate, and what the template opens; replies reopen server-side."""
         writable = set(CUSTOMER_ALWAYS_WRITABLE_FIELDS) | {
@@ -86,8 +90,11 @@ class CustomerEditController:
             for row in self.customer_writable_rows()
             if row.editable_after_creation
         }
-        # the portal only closes; Resolved is the agent's call and stops the SLA
-        if self.status == "Closed" or self.flags.get("customer_reply_reopen"):
+        if (
+            self.status == "Closed"
+            or self.flags.customer_reply_reopen
+            or self.flags.customer_approved_resolution
+        ):
             writable.add("status")
         return writable
 

@@ -69,3 +69,6 @@ CUSTOMER_ALWAYS_WRITABLE_FIELDS = (
 
 # shown on the agent details tab from meta, whether or not the template lists them
 CORE_TICKET_FIELDS = ("priority", "ticket_type", "customer", "agent_group")
+
+# Loopjet workflow status for changes awaiting the customer’s approval.
+CUSTOMER_APPROVAL_STATUS = "Fertig zur Freigabe"

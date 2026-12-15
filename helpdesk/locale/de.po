@@ -6828,3 +6828,18 @@ msgstr "Der Kommentar ist öffentlich"
 #: desk/src/components/ticket-agent/timeline/TicketTimeline.vue
 msgid "Could not change comment visibility"
 msgstr "Die Sichtbarkeit konnte nicht geändert werden"
+
+msgid "Mark as resolved"
+msgstr "Als erledigt markieren"
+
+msgid "Send and reopen"
+msgstr "Senden und wieder öffnen"
+
+msgid "Ticket marked as resolved."
+msgstr "Ticket als erledigt markiert."
+
+msgid "Could not mark the ticket as resolved."
+msgstr "Das Ticket konnte nicht als erledigt markiert werden."
+
+msgid "Only tickets ready for review can be marked as resolved."
+msgstr "Nur Tickets im Status „Bereit zur Prüfung“ können als erledigt markiert werden."

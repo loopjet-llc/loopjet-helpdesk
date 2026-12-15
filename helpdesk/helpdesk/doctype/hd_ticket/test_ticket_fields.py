@@ -8,6 +8,7 @@ from frappe.tests.utils import FrappeTestCase
 from helpdesk.api.doc import get_visible_custom_fields
 from helpdesk.consts import (
     CORE_TICKET_FIELDS,
+    CUSTOMER_APPROVAL_STATUS,
     CUSTOMER_HIDDEN_SLA_FIELDS,
     DEFAULT_TICKET_TEMPLATE,
     TICKET_INTERNAL_FIELD_PERMLEVEL,
@@ -16,6 +17,7 @@ from helpdesk.helpdesk.doctype.hd_ticket.api import (
     get_one,
     merge_ticket,
     reopen,
+    resolve_customer_review,
 )
 from helpdesk.helpdesk.doctype.hd_ticket_template.api import get_one as get_ticket_form
 from helpdesk.test_utils import (
@@ -23,6 +25,7 @@ from helpdesk.test_utils import (
     create_contact,
     create_customer,
     make_customer_ticket,
+    make_status,
     reply_from_the_portal,
     set_default_template_visibility,
     unique_email,
@@ -101,11 +104,38 @@ class TestTicketFieldVisibility(FrappeTestCase):
 
     def test_a_portal_reply_reopens_a_ticket_the_agent_answered(self):
         """The edit guard must not treat the reopen as a customer edit."""
-        for status in ("Replied", "Resolved"):
+        make_status(CUSTOMER_APPROVAL_STATUS, "Paused")
+        for status in ("Replied", "Resolved", CUSTOMER_APPROVAL_STATUS):
             with self.subTest(status=status):
                 self.assertEqual(
                     reply_from_the_portal(self, CUSTOMER_EMAIL, status), "Open"
                 )
+
+    def test_customer_can_accept_a_ticket_ready_for_review(self):
+        make_status(CUSTOMER_APPROVAL_STATUS, "Paused")
+        outsider = create_contact("Other Customer", unique_email("review-outsider"))
+        ticket = make_customer_ticket(self, CUSTOMER_EMAIL).reload()
+        ticket.status = CUSTOMER_APPROVAL_STATUS
+        ticket.save()
+
+        frappe.set_user(outsider["user"])
+        with self.assertRaises(frappe.PermissionError):
+            resolve_customer_review(ticket.name)
+
+        frappe.set_user(CUSTOMER_EMAIL)
+        self.assertTrue(get_one(ticket.name)["can_resolve"])
+        self.assertEqual(resolve_customer_review(ticket.name)["status"], "Resolved")
+        ticket.reload()
+        self.assertEqual(ticket.status, "Resolved")
+        self.assertEqual(ticket.status_category, "Resolved")
+        self.assertTrue(ticket.resolution_date)
+        self.assertEqual(
+            frappe.parse_json(ticket.status_periods)[-1]["status"], "Resolved"
+        )
+        self.assertFalse(get_one(ticket.name)["can_resolve"])
+        self.assertTrue(get_one(ticket.name)["can_reopen"])
+        with self.assertRaises(frappe.ValidationError):
+            resolve_customer_review(ticket.name)
 
     def test_a_portal_reply_cannot_reopen_a_closed_ticket(self):
         with self.assertRaises(frappe.PermissionError):

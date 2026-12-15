@@ -79,10 +79,22 @@
       </div>
 
       <div
-        v-if="isCustomerPortal && customerTicket.data?.can_reopen"
+        v-if="
+          isCustomerPortal &&
+          (customerTicket.data?.can_resolve || customerTicket.data?.can_reopen)
+        "
         class="border-b px-4 py-3"
       >
         <Button
+          v-if="customerTicket.data.can_resolve"
+          :label="__('Mark as resolved')"
+          variant="solid"
+          :disabled="customerSend.loading"
+          :loading="customerResolve.loading"
+          @click="customerResolve.submit()"
+        />
+        <Button
+          v-else
           :label="__('Ticket wieder öffnen')"
           variant="solid"
           :loading="customerReopen.loading"
@@ -229,10 +241,16 @@
           >
             <template #bottom-right>
               <Button
-                :label="__('Kommentar senden')"
+                :label="
+                  customerTicket.data.can_resolve
+                    ? __('Send and reopen')
+                    : __('Kommentar senden')
+                "
                 variant="solid"
                 :disabled="
-                  isContentEmpty(customerContent) || customerSend.loading
+                  isContentEmpty(customerContent) ||
+                  customerSend.loading ||
+                  customerResolve.loading
                 "
                 :loading="customerSend.loading"
                 @click="sendCustomerComment"
@@ -258,6 +276,7 @@ import { useAuthStore } from "@/stores/auth";
 import { __ } from "@/translation";
 import { AssigneeSymbol, TicketSymbol } from "@/types";
 import { isContentEmpty, uploadFunction } from "@/utils";
+import { useCustomerReviewResolution } from "@/composables/useCustomerReviewResolution";
 import { useStorage } from "@vueuse/core";
 import { Button, createResource, LoadingIndicator, toast } from "frappe-ui";
 import { computed, onMounted, onUnmounted, provide, ref } from "vue";
@@ -398,6 +417,13 @@ const customerReopen = createResource({
     toast.error(__("Ticket konnte nicht wieder geöffnet werden."));
   },
 });
+const customerResolve = useCustomerReviewResolution(
+  () => props.ticketId,
+  () => {
+    customerTicket.reload();
+    emit("updated");
+  }
+);
 provide(ITicket, customerTicket as any);
 const customerTeamMembers = createResource({
   url: "helpdesk.api.customer_team.get_members",
@@ -472,7 +498,11 @@ const customerSend = createResource({
 });
 
 function sendCustomerComment() {
-  if (isContentEmpty(customerContent.value) || customerSend.loading) return;
+  if (
+    isContentEmpty(customerContent.value) ||
+    customerSend.loading ||
+    customerResolve.loading
+  ) return;
   customerSend.submit();
 }
 
