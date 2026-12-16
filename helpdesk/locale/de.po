@@ -6843,3 +6843,39 @@ msgstr "Das Ticket konnte nicht als erledigt markiert werden."
 
 msgid "Only tickets ready for review can be marked as resolved."
 msgstr "Nur Tickets im Status „Bereit zur Prüfung“ können als erledigt markiert werden."
+
+msgid "Subscribe to ticket"
+msgstr "Ticket abonnieren"
+
+msgid "Unsubscribe from ticket"
+msgstr "Abo beenden"
+
+msgid "Ticket subscribed."
+msgstr "Ticket abonniert."
+
+msgid "Ticket unsubscribed."
+msgstr "Ticket-Abo beendet."
+
+msgid "Could not change the ticket subscription."
+msgstr "Das Ticket-Abo konnte nicht geändert werden."
+
+msgid "Only customers can subscribe to ticket updates."
+msgstr "Nur Kunden können Ticket-Updates abonnieren."
+
+msgid "Ticket #{0} updated"
+msgstr "Ticket #{0} aktualisiert"
+
+msgid "New public reply or comment"
+msgstr "Neue öffentliche Antwort oder neuer Kommentar"
+
+msgid "Public reply or comment updated"
+msgstr "Öffentlicher Beitrag bearbeitet"
+
+msgid "Public reply or comment removed"
+msgstr "Öffentlicher Beitrag entfernt"
+
+msgid "Public attachments updated"
+msgstr "Öffentliche Anhänge aktualisiert"
+
+msgid "Open ticket and manage subscription"
+msgstr "Ticket öffnen und Abo verwalten"

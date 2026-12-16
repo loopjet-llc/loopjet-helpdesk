@@ -21,6 +21,7 @@ from helpdesk.ticket_comment_visibility import (
     portal_notes,
 )
 from helpdesk.ticket_fields import TicketFields
+from helpdesk.ticket_subscriptions import subscription_state
 from helpdesk.utils import agent_only, is_agent, parse_call_logs
 
 
@@ -97,6 +98,7 @@ def get_one(name: str):
         **ticket,
         "can_reopen": can_reopen,
         "can_resolve": can_resolve,
+        "subscription": subscription_state(name),
         "communications": get_communications(name),
         "contact": contact,
         "template": {"fields": fields.get_form()},

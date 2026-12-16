@@ -81,10 +81,17 @@
       <div
         v-if="
           isCustomerPortal &&
-          (customerTicket.data?.can_resolve || customerTicket.data?.can_reopen)
+          (customerTicket.data?.can_resolve ||
+            customerTicket.data?.can_reopen ||
+            customerTicket.data?.subscription != null)
         "
-        class="border-b px-4 py-3"
+        class="flex flex-wrap gap-2 border-b px-4 py-3"
       >
+        <TicketSubscriptionButton
+          v-if="customerTicket.data.subscription != null"
+          v-model:subscribed="customerTicket.data.subscription"
+          :ticket-id="ticketId"
+        />
         <Button
           v-if="customerTicket.data.can_resolve"
           :label="__('Mark as resolved')"
@@ -94,7 +101,7 @@
           @click="customerResolve.submit()"
         />
         <Button
-          v-else
+          v-else-if="customerTicket.data.can_reopen"
           :label="__('Ticket wieder öffnen')"
           variant="solid"
           :loading="customerReopen.loading"
@@ -265,6 +272,7 @@
 
 <script setup lang="ts">
 import TicketActivityPanel from "@/components/ticket-agent/TicketActivityPanel.vue";
+import TicketSubscriptionButton from "@/components/ticket/TicketSubscriptionButton.vue";
 import AssignTo from "@/components/ticket-agent/AssignTo.vue";
 import { reloadTicketFeed, useTicket } from "@/composables/useTicket";
 import {
@@ -425,14 +433,14 @@ const customerResolve = useCustomerReviewResolution(
   }
 );
 provide(ITicket, customerTicket as any);
-const customerTeamMembers = createResource({
-  url: "helpdesk.api.customer_team.get_members",
+const customerMentionTargets = createResource({
+  url: "helpdesk.api.customer_team.get_mention_targets",
   params: { ticket: props.ticketId },
-  cache: ["Customer Team", props.ticketId],
+  cache: ["Ticket Mention Targets", props.ticketId],
   auto: props.isCustomerPortal,
 });
 const customerMentionOptions = computed(() =>
-  (customerTeamMembers.data || []).map((member) => ({
+  (customerMentionTargets.data || []).map((member) => ({
     label: member.label,
     value: member.user,
     image: member.image,

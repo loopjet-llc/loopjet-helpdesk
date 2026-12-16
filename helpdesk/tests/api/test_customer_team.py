@@ -94,9 +94,12 @@ class TestCustomerTeam(FrappeTestCase):
             show_customer_portal_fields=True,
             is_default=True,
         )
-        self.assertIn(ticket.name, {row.name for row in project_list["data"]})
-        self.assertEqual(project_list["total_count"], 1)
-        self.assertEqual(project_list["data"][0].customer, project.name)
+        self.assertEqual(
+            {row.name for row in project_list["data"]},
+            {ticket.name, created_for_other_project.name},
+        )
+        self.assertEqual(project_list["total_count"], 2)
+        self.assertEqual({row.customer for row in project_list["data"]}, {project.name})
         all_projects = get_list_data(
             "HD Ticket",
             filters=[["customer", "=", other.name]],
@@ -149,10 +152,10 @@ class TestCustomerTeam(FrappeTestCase):
         frappe.set_user(a["user"])
 
         mention = f'<p><span class="mention" data-type="mention" data-id="{b["user"]}">@Team B</span></p>'
-        self.assertEqual(mentioned_users(project.name, mention), [b["user"]])
+        self.assertEqual(mentioned_users(ticket, mention), [b["user"]])
         with self.assertRaises(frappe.PermissionError):
             mentioned_users(
-                project.name,
+                ticket,
                 f'<span class="mention" data-type="mention" data-id="{outsider["user"]}">@Other</span>',
             )
         with patch(

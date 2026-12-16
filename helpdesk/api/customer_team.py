@@ -6,6 +6,7 @@ from frappe import _
 from helpdesk.customer_team import (
     email_team_member,
     is_team_member,
+    mention_targets,
     project_options,
     team_members,
 )
@@ -33,6 +34,13 @@ def get_members(ticket: str) -> list[dict]:
             _("You are not a member of this company team."), frappe.PermissionError
         )
     return team_members(customer)
+
+
+@frappe.whitelist()
+def get_mention_targets(ticket: str) -> list[dict]:
+    doc = frappe.get_doc("HD Ticket", ticket)
+    doc.check_permission("read")
+    return mention_targets(doc)
 
 
 @frappe.whitelist()

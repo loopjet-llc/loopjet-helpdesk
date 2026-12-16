@@ -7,7 +7,10 @@ from frappe import _
 from frappe.utils import get_fullname
 from html import escape
 
-from helpdesk.utils import get_customers
+from helpdesk.utils import get_customers, is_agent, is_agent_manager
+
+
+PORTAL_SUPPORT_MENTION = "a@loopjet.io"
 
 
 def team_accounts(customer: str | None) -> list[str]:
@@ -128,8 +131,32 @@ def team_member_for_raiser(customer: str | None, raised_by: str | None) -> str |
     )
 
 
-def mentioned_users(customer: str | None, html: str) -> list[str]:
-    """Accept only real mention nodes naming enabled members of this team."""
+def mention_targets(ticket) -> list[dict]:
+    members = (
+        team_members(ticket.customer)
+        if is_team_member(ticket.customer) or is_agent_manager()
+        else []
+    )
+    support = frappe.get_cached_value(
+        "User", PORTAL_SUPPORT_MENTION, ["enabled", "full_name"], as_dict=True
+    )
+    if (
+        support
+        and support.enabled
+        and is_agent(PORTAL_SUPPORT_MENTION)
+        and ticket.has_permission("read", user=PORTAL_SUPPORT_MENTION)
+    ):
+        members.append(
+            {
+                "user": PORTAL_SUPPORT_MENTION,
+                "label": f"{support.full_name} ({PORTAL_SUPPORT_MENTION})",
+            }
+        )
+    return members
+
+
+def mentioned_users(ticket, html: str) -> list[str]:
+    """Resolve mentions against the same choices shown to the customer."""
     mentions = {
         node.get("data-id")
         for node in BeautifulSoup(html or "", "html.parser").select(
@@ -139,7 +166,7 @@ def mentioned_users(customer: str | None, html: str) -> list[str]:
     mentions.discard(None)
     if not mentions:
         return []
-    allowed = {member["user"] for member in team_members(customer)}
+    allowed = {member["user"] for member in mention_targets(ticket)}
     if not mentions.issubset(allowed):
         frappe.throw(
             _("You can only mention members of this company team."),
@@ -159,7 +186,7 @@ def email_team_member(ticket, recipient: str, action: str, anchor: str = "") -> 
         detail = _("{0} assigned ticket #{1} to you.").format(actor, ticket.name)
     else:
         detail = _("{0} mentioned you in ticket #{1}.").format(actor, ticket.name)
-    frappe.sendmail(
+    queued = frappe.sendmail(
         recipients=[recipient],
         subject=_("Ticket #{0}: {1}").format(ticket.name, ticket.subject),
         message=f'<p>{detail}</p><p>{subject}</p><p><a href="{escape(url)}">{_("Open ticket")}</a></p>',
@@ -167,3 +194,7 @@ def email_team_member(ticket, recipient: str, action: str, anchor: str = "") -> 
         reference_name=ticket.name,
         delayed=True,
     )
+    if queued:
+        from helpdesk.ticket_subscriptions import note_direct_notification
+
+        note_direct_notification(ticket.name, recipient)

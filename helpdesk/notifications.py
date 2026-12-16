@@ -134,3 +134,22 @@ def notify_ticket_reopened(
             "app": HELPDESK_APP,
         },
     )
+
+
+def notify_portal_mention(ticket: str, communication: str, agent: str) -> None:
+    actor = frappe.session.user
+    enqueue_create_notification(
+        [agent],
+        {
+            "type": "Mention",
+            "document_type": "HD Ticket",
+            "document_name": ticket,
+            "source_doctype": "Communication",
+            "source_name": communication,
+            "subject": _("{0} mentioned you in ticket #{1}.").format(
+                get_fullname(actor), ticket
+            ),
+            "from_user": actor,
+            "app": HELPDESK_APP,
+        },
+    )

@@ -84,7 +84,18 @@ extend_doctype_class = {
 doc_events = {
     "HD Ticket": {
         "after_insert": "helpdesk.email_digest.record_new_ticket",
-        "on_update": "helpdesk.email_digest.record_ticket_update",
+        "on_update": [
+            "helpdesk.email_digest.record_ticket_update",
+            "helpdesk.ticket_subscriptions.record_ticket_change",
+        ],
+        "on_trash": "helpdesk.ticket_subscriptions.delete_subscriptions",
+    },
+    "User": {
+        "on_trash": "helpdesk.ticket_subscriptions.delete_subscriptions",
+    },
+    "File": {
+        "after_insert": "helpdesk.ticket_subscriptions.record_attachment",
+        "on_trash": "helpdesk.ticket_subscriptions.record_attachment",
     },
     "ToDo": {
         "after_insert": "helpdesk.email_digest.record_assignment",
@@ -118,15 +129,31 @@ doc_events = {
     },
     "Communication": {
         "validate": "helpdesk.extends.communication.validate",
-        "after_insert": "helpdesk.email_digest.record_message",
-        "on_update": "helpdesk.email_digest.record_message_edit",
+        "on_trash": "helpdesk.ticket_subscriptions.record_message",
+        "after_insert": [
+            "helpdesk.email_digest.record_message",
+            "helpdesk.ticket_subscriptions.record_message",
+        ],
+        "on_update": [
+            "helpdesk.email_digest.record_message_edit",
+            "helpdesk.ticket_subscriptions.record_message",
+        ],
     },
     "Comment": {
         "before_insert": "helpdesk.extends.comment.before_insert",
-        "after_insert": "helpdesk.email_digest.record_message",
-        "on_update": "helpdesk.email_digest.record_message_edit",
+        "after_insert": [
+            "helpdesk.email_digest.record_message",
+            "helpdesk.ticket_subscriptions.record_message",
+        ],
+        "on_update": [
+            "helpdesk.email_digest.record_message_edit",
+            "helpdesk.ticket_subscriptions.record_message",
+        ],
         "validate": "helpdesk.extends.comment.validate",
-        "on_trash": "helpdesk.extends.comment.on_trash",
+        "on_trash": [
+            "helpdesk.extends.comment.on_trash",
+            "helpdesk.ticket_subscriptions.record_message",
+        ],
     },
 }
 

@@ -43,10 +43,19 @@
       </template>
     </LayoutHeader>
     <div
-      v-if="ticket.data.customer"
-      class="border-b border-outline-gray-1 px-5 py-2.5"
+      v-if="ticket.data.customer || ticket.data.subscription != null"
+      class="flex items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-2.5"
     >
-      <TicketProjectTag :label="projectLabel(ticket.data.customer)" />
+      <TicketProjectTag
+        v-if="ticket.data.customer"
+        :label="projectLabel(ticket.data.customer)"
+      />
+      <TicketSubscriptionButton
+        v-if="ticket.data.subscription != null"
+        v-model:subscribed="ticket.data.subscription"
+        :ticket-id="ticketId"
+        class="ms-auto shrink-0"
+      />
     </div>
     <div class="flex overflow-hidden h-full w-full">
       <!-- Main Ticket Comm -->
@@ -138,6 +147,7 @@
 <script setup lang="ts">
 import { LayoutHeader } from "@/components";
 import TicketProjectTag from "@/components/ticket/TicketProjectTag.vue";
+import TicketSubscriptionButton from "@/components/ticket/TicketSubscriptionButton.vue";
 import { useCustomerProjects } from "@/composables/useCustomerProjects";
 import { useCustomerReviewResolution } from "@/composables/useCustomerReviewResolution";
 import TicketCustomerSidebar from "@/components/ticket/TicketCustomerSidebar.vue";
@@ -260,14 +270,14 @@ const canSend = computed(
 const editor = ref(null);
 const editorContent = ref("");
 const attachments = ref([]);
-const teamMembers = createResource({
-  url: "helpdesk.api.customer_team.get_members",
+const mentionTargets = createResource({
+  url: "helpdesk.api.customer_team.get_mention_targets",
   params: { ticket: props.ticketId },
-  cache: ["Customer Team", props.ticketId],
+  cache: ["Ticket Mention Targets", props.ticketId],
   auto: true,
 });
 const teamMentionOptions = computed(() =>
-  (teamMembers.data || []).map((member) => ({
+  (mentionTargets.data || []).map((member) => ({
     label: member.label,
     value: member.user,
     image: member.image,

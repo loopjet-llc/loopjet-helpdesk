@@ -1,0 +1,30 @@
+{
+ "doctype": "DocType",
+ "name": "HD Ticket Subscription",
+ "module": "Helpdesk",
+ "creation": "2026-12-16 00:00:00.000000",
+ "modified": "2026-12-16 00:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "engine": "InnoDB",
+ "field_order": ["ticket", "subscriber"],
+ "fields": [
+  {
+   "fieldname": "ticket",
+   "label": "Ticket",
+   "fieldtype": "Link",
+   "options": "HD Ticket",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "subscriber",
+   "label": "Subscriber",
+   "fieldtype": "Link",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  }
+ ],
+ "permissions": []
+}

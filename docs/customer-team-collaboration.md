@@ -20,12 +20,19 @@ This field is separate from Frappe's `_assign`, which continues to route work to
 support agents. Assigning the same person again sends no duplicate email.
 Closed or rated tickets cannot be reassigned by customers.
 
-The customer reply editor offers the same users after `@`. The server accepts
-only mention nodes for current team members, deduplicates recipients within a
-reply, and queues one email per mentioned colleague except the author. An
-assignment also queues an email to the new assignee except on self-assignment.
-Both messages link to the customer ticket; mention links include the specific
-reply. Agent-only internal comments are unchanged.
+The customer reply editor offers the company team after `@`. Customers with
+ticket access can also mention the active support agent `a@loopjet.io` when
+that agent can read the ticket. The agent receives a Helpdesk mention and
+the existing email preferences apply. Mentions and assignments of customer
+colleagues retain their direct email and ticket links.
+
+Customers can subscribe from the ticket detail or board panel. Each employee
+manages their own subscriptions. Email updates include customer-visible
+ticket fields and public conversation activity, including changes to public
+attachments and comment visibility. Each email links to the ticket and its
+subscription control. The sender checks current ticket access and combines
+activity from one save or reply. A recipient already emailed about the same
+reply or assignment receives a single message.
 
 Priority changes use the existing `Default` ticket-template permission row.
 That row must expose `priority` to Everyone and allow edits after creation.

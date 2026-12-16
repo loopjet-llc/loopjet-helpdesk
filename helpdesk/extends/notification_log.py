@@ -17,7 +17,10 @@ class DigestNotificationLog:
         if self.document_type != "HD Ticket" or not digest_enabled(self.for_user):
             return super().after_insert()
 
-        if self.type == "Share" and self.document_name:
-            record_for_agent(self.for_user, self.document_name, "share")
+        if self.document_name:
+            if self.type == "Share":
+                record_for_agent(self.for_user, self.document_name, "share")
+            elif self.type == "Mention" and self.source_doctype == "Communication":
+                record_for_agent(self.for_user, self.document_name, "mention")
         frappe.publish_realtime("notification", after_commit=True, user=self.for_user)
         set_notifications_as_unseen(self.for_user)

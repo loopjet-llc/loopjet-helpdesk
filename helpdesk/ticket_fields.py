@@ -25,8 +25,11 @@ CLIENT_COLUMNS = ("fieldname", "required", "placeholder", "url_method")
 class TicketFields:
     """HD Ticket fields the session user may see; write rules live on HDTicket."""
 
-    def __init__(self, template: str = DEFAULT_TICKET_TEMPLATE):
+    def __init__(
+        self, template: str = DEFAULT_TICKET_TEMPLATE, user: str | None = None
+    ):
         self.template = template
+        self.user = user
         self.meta = frappe.get_meta("HD Ticket")
 
     def strip_hidden_fields(self, ticket: dict) -> dict:
@@ -102,13 +105,13 @@ class TicketFields:
 
     @cached_property
     def is_agent(self) -> bool:
-        return is_agent()
+        return is_agent(self.user)
 
     @cached_property
     def unreadable_fields(self) -> set[str]:
         """Columns the user's permission levels withhold: the framework's own answer."""
         return set(self.meta.get_valid_columns()) - set(
-            frappe.model.get_permitted_fields("HD Ticket")
+            frappe.model.get_permitted_fields("HD Ticket", user=self.user)
         )
 
     @cached_property

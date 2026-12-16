@@ -28,6 +28,7 @@ from pypika.terms import Criterion
 
 from helpdesk.consts import CUSTOMER_HIDDEN_SLA_FIELDS, SERVER_COMPUTED_FIELDS
 from helpdesk.customer_team import (
+    PORTAL_SUPPORT_MENTION,
     email_team_member,
     is_team_member,
     mentioned_users,
@@ -45,7 +46,7 @@ from helpdesk.helpdesk.utils.email import (
     default_ticket_outgoing_email_account,
 )
 from helpdesk.notifications import clear as clear_notifications
-from helpdesk.notifications import notify_ticket_reopened
+from helpdesk.notifications import notify_portal_mention, notify_ticket_reopened
 from helpdesk.ticket_status_history import backfilled_periods, status_period
 from helpdesk.utils import (
     capture_event,
@@ -900,17 +901,12 @@ class HDTicket(Document, CustomerEditController):
     ):
         mentions = []
         if not new_ticket and not is_agent():
-            mentions = mentioned_users(self.customer, message)
-            if mentions and not is_team_member(self.customer):
-                frappe.throw(
-                    _("You are not a member of this company team."),
-                    frappe.PermissionError,
-                )
+            mentions = mentioned_users(self, message)
         if not new_ticket and frappe.db.get_single_value(
             "HD Settings", "enable_reply_email_to_agent"
         ):
             # send email to assigned agents
-            self.send_reply_email_to_agent(message)
+            self.send_reply_email_to_agent(message, exclude=mentions)
 
         # if self.status_category == "Paused" and not new_ticket:
         if not new_ticket:
@@ -936,7 +932,9 @@ class HDTicket(Document, CustomerEditController):
         c.save(ignore_permissions=True)
 
         for user in mentions:
-            if user != frappe.session.user:
+            if user == PORTAL_SUPPORT_MENTION:
+                notify_portal_mention(self.name, c.name, user)
+            elif user != frappe.session.user:
                 email_team_member(self, user, "mention", c.name)
 
         _attachments = self.get("attachments") or attachments or []
@@ -979,12 +977,18 @@ class HDTicket(Document, CustomerEditController):
                 doc.save()
 
     def send_reply_email_to_agent(
-        self, message: str = "Please check the latest update on the portal."
+        self,
+        message: str = "Please check the latest update on the portal.",
+        exclude: list[str] | None = None,
     ):
         from helpdesk.email_digest import without_digest_agents
 
         recipients = without_digest_agents(
-            [agent.name for agent in (self.get_assigned_agents() or [])]
+            [
+                agent.name
+                for agent in (self.get_assigned_agents() or [])
+                if agent.name not in (exclude or ())
+            ]
         )
         if not recipients:
             return

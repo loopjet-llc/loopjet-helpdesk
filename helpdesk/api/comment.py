@@ -151,6 +151,9 @@ def set_visibility(doctype: str, name: str, public: bool) -> dict:
         set_communication_visibility(doc, public)
         frappe.db.after_commit.add(get_attachments.clear_cache)
 
+    from helpdesk.ticket_subscriptions import record_change
+
+    record_change(doc.reference_name, event="new_message" if public else "removed_message")
     publish_event(
         VISIBILITY_CHANGED_EVENT,
         room=get_doc_room("HD Ticket", doc.reference_name),

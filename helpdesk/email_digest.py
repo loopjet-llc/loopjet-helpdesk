@@ -25,6 +25,7 @@ EVENT_LABELS = {
     "update": "Geändert",
     "message": "Antwort oder Kommentar",
     "assignment": "Zuweisung geändert",
+    "mention": "Erwähnung",
     "share": "Ticket freigegeben",
 }
 
